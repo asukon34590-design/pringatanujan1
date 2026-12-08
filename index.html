@@ -2,545 +2,244 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#9ED8D8" />
+  <title>Siaga Cuaca & Gempa BMKG</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#06226F" />
-  <title>Siaga Hujan BMKG</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <style>
-    :root {
-      --bg: #0a1628;
-      --card: #132337;
-      --card-hover: #1a2f4a;
-      --text: #e8f1ff;
-      --muted: #8ba3c4;
-      --accent: #3b82f6;
-      --danger: #ef4444;
-      --warning: #f59e0b;
-      --safe: #22c55e;
-      --rain: #38bdf8;
-    }
+    :root { --ink:#0B1B3A; --orange:#FF7A1A; --lime:#D6F25C; --soft:#F4F4F6; --muted:#6B7488; --danger:#EF4444; --warning:#F59E0B; --safe:#22C55E; --text:#0B1B3A; --accent:#0B1B3A; --card-hover:#EEF0F4; --rain:#2F6BFF; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif; color:var(--ink); line-height:1.5; min-height:100vh; padding:22px 14px 30px;
+      background:linear-gradient(135deg,#9ED8D8 0%,#CFE6E6 38%,#EBD9CE 78%,#E4BFB0 100%) fixed; }
+    .bg-rain { display:none; }
+    .frame { max-width:1180px; margin:0 auto; background:#fff; border:6px solid var(--ink); border-radius:40px; padding:22px; box-shadow:0 40px 80px -40px rgba(11,27,58,.55); }
+    .ic { width:1.1em; height:1.1em; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+    .wi { display:block; width:100%; height:100%; }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+    .topbar { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
+    .hello small { display:block; color:var(--muted); font-size:.78rem; }
+    .hello h1 { font-size:1.35rem; font-weight:700; letter-spacing:-.03em; line-height:1.15; }
+    .searchbox { position:relative; flex:1; max-width:520px; min-width:240px; }
+    .search-row { display:flex; gap:8px; align-items:center; background:var(--soft); border-radius:999px; padding:5px 5px 5px 18px; }
+    input[type="text"] { flex:1; min-width:0; background:transparent; border:none; padding:9px 0; color:var(--ink); font:inherit; font-size:.93rem; outline:none; }
+    input[type="text"]::placeholder { color:#8A93A6; }
+    .search-row:focus-within { box-shadow:0 0 0 3px rgba(255,122,26,.35); }
+    .results { position:absolute; left:0; right:0; top:calc(100% + 8px); z-index:30; max-height:260px; overflow-y:auto; background:#fff; border-radius:22px; box-shadow:0 24px 50px -20px rgba(11,27,58,.45); border:1px solid #E7E9EE; }
+    .results:empty { display:none; }
+    .result-item { padding:11px 16px; cursor:pointer; font-size:.9rem; border-bottom:1px solid #F0F1F4; }
+    .result-item:last-child { border-bottom:none; }
+    .result-item:hover, .result-item:active { background:var(--soft); }
+    .result-item .path { font-size:.75rem; color:var(--muted); margin-top:1px; }
 
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      line-height: 1.5;
-      overflow-x: hidden;
-    }
+    button { background:var(--ink); color:#fff; border:none; border-radius:999px; padding:11px 20px; font:inherit; font-size:.88rem; font-weight:600; cursor:pointer; transition:transform .12s, filter .2s; white-space:nowrap; }
+    button:hover { filter:brightness(1.12); }
+    button:active { transform:scale(.97); }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    button.secondary { background:#fff; color:var(--ink); box-shadow:inset 0 0 0 1.5px #D9DCE3; }
+    #startBtn { background:var(--orange); }
+    button.danger, #startBtn.danger { background:var(--danger); }
+    button.full { width:100%; margin-top:8px; display:flex; align-items:center; justify-content:center; gap:8px; }
+    button.small { padding:8px 14px; font-size:.8rem; }
+    .empty { text-align:center; color:var(--muted); padding:16px; font-size:.88rem; }
 
-    .bg-rain {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 0;
-      opacity: 0.15;
-      background: 
-        radial-gradient(ellipse at 20% 50%, #1e3a5f 0%, transparent 50%),
-        radial-gradient(ellipse at 80% 20%, #0f2744 0%, transparent 40%);
-    }
+    .grid { display:grid; gap:16px; grid-template-columns:repeat(3,1fr);
+      grid-template-areas:"weather weather status" "map map eq" "warn warn alarm"; }
+    .a-map{grid-area:map} .a-weather{grid-area:weather} .a-status{grid-area:status} .a-eq{grid-area:eq} .a-warn{grid-area:warn} .a-alarm{grid-area:alarm}
+    .card, .status-card { border-radius:28px; padding:20px; }
+    .card h2 { display:flex; align-items:center; gap:8px; font-size:1rem; font-weight:700; letter-spacing:-.01em; margin-bottom:12px; }
+    .card h2 .ic { width:30px; height:30px; padding:6px; border-radius:50%; background:rgba(255,255,255,.7); }
 
-    .container {
-      position: relative;
-      z-index: 1;
-      max-width: 520px;
-      margin: 0 auto;
-      padding: 16px;
-      padding-bottom: 40px;
-    }
+    /* cuaca */
+    .weather-card { background:linear-gradient(135deg,#B7E3E3 0%,#D9EAEE 45%,#F3D9C8 100%); display:flex; flex-direction:column; gap:10px; }
+    .selected-loc { background:#fff; border-radius:999px; padding:6px 6px 6px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px; align-self:flex-start; max-width:100%; box-shadow:0 8px 20px -12px rgba(11,27,58,.4); }
+    .selected-loc .name { font-weight:700; font-size:.9rem; line-height:1.2; }
+    .selected-loc .path { font-size:.72rem; color:var(--muted); line-height:1.2; }
+    .weather-now { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:6px 0 4px; }
+    .wn-main { min-width:0; }
+    .weather-now .temp { font-size:clamp(3.6rem,10vw,5.6rem); font-weight:500; letter-spacing:-.06em; line-height:1; }
+    .weather-now .temp span { font-size:1.6rem; letter-spacing:0; margin-left:2px; }
+    .weather-now .desc { font-size:1.1rem; font-weight:600; margin:6px 0 14px; }
+    .chips { display:flex; gap:10px; flex-wrap:wrap; }
+    .chip { background:#fff; border-radius:16px; padding:9px 16px; min-width:92px; }
+    .chip.lime { background:var(--lime); }
+    .chip small { display:block; font-size:.7rem; color:#5B6578; }
+    .chip b { font-size:1rem; font-weight:700; }
+    .wn-icon { width:clamp(96px,22vw,150px); height:clamp(96px,22vw,150px); flex-shrink:0; filter:drop-shadow(0 14px 18px rgba(40,90,150,.25)); }
+    .forecast-row { display:flex; gap:10px; overflow-x:auto; padding:2px 0 4px; margin-top:6px; }
+    .forecast-item { min-width:78px; flex:1; background:rgba(255,255,255,.7); border-radius:18px; padding:12px 8px; text-align:center; font-size:.78rem; }
+    .forecast-item .time { color:#5B6578; font-weight:600; }
+    .forecast-item .icon { width:38px; height:38px; margin:6px auto; }
+    .forecast-item .t { font-weight:700; font-size:1rem; }
+    .forecast-item .w { color:#5B6578; font-size:.7rem; margin-top:2px; line-height:1.2; }
 
-    header {
-      text-align: center;
-      padding: 24px 0 16px;
-    }
+    /* status */
+    .status-card { text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; transition:background .3s; min-height:190px;
+      background:linear-gradient(160deg,#E6F7B0,#C9EA7A); }
+    .status-card.warning { background:linear-gradient(160deg,#FFE7B5,#FFC56B); }
+    .status-card.alert { background:linear-gradient(160deg,#FFB0A8,#FF6F66); animation:pulse-border 1.2s ease-in-out infinite; }
+    @keyframes pulse-border { 0%,100% { box-shadow:0 0 0 0 rgba(239,68,68,.45); } 50% { box-shadow:0 0 0 14px rgba(239,68,68,0); } }
+    .status-icon { display:grid; place-items:center; width:64px; height:64px; border-radius:50%; background:#fff; margin-bottom:12px; box-shadow:0 10px 22px -12px rgba(11,27,58,.4); }
+    .status-icon .ic { width:30px; height:30px; stroke-width:1.7; }
+    .status-card.safe .status-icon { color:#2E8B3E; } .status-card.warning .status-icon { color:#C77700; } .status-card.alert .status-icon { color:#D92D20; }
+    .status-title { font-size:1.35rem; font-weight:700; letter-spacing:-.03em; line-height:1.15; }
+    .status-desc { font-size:.86rem; margin-top:4px; color:rgba(11,27,58,.75); }
 
-    header h1 {
-      font-size: 1.6rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-    }
+    /* gempa */
+    .eq-box { background:var(--ink); color:#fff; }
+    .eq-box h2 .ic { background:rgba(255,255,255,.14); }
+    .eq-card { border-left:4px solid var(--warning); padding:2px 0 2px 14px; }
+    .eq-card.big { border-left-color:var(--danger); }
+    .eq-mag { font-size:2.4rem; font-weight:500; letter-spacing:-.04em; line-height:1.1; }
+    .eq-region { font-size:.9rem; margin-top:2px; }
+    .eq-meta { font-size:.76rem; color:#A8B4CF; margin-top:6px; }
+    .eq-box .empty { color:#A8B4CF; }
 
-    header h1 span.icon {
-      font-size: 1.8rem;
-    }
+    /* peringatan */
+    .warn-box, .alarm-box { background:var(--soft); }
+    .warning-list { display:flex; flex-direction:column; gap:8px; max-height:340px; overflow-y:auto; }
+    .warning-item { background:#fff; border-radius:18px; padding:12px 14px; border-left:4px solid var(--warning); }
+    .warning-item.severe { border-left-color:var(--danger); }
+    .warning-item .prov { font-weight:700; font-size:.9rem; margin-bottom:3px; }
+    .warning-item .desc { font-size:.82rem; color:#4B5569; line-height:1.4; }
+    .warning-item .time { font-size:.72rem; color:var(--muted); margin-top:5px; }
 
-    header p {
-      color: var(--muted);
-      font-size: 0.9rem;
-      margin-top: 6px;
-    }
+    /* alarm */
+    .sound-toggle { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:.88rem; font-weight:600; }
+    .toggle { position:relative; flex-shrink:0; width:48px; height:27px; background:#CDD2DC; border-radius:14px; cursor:pointer; transition:background .2s; }
+    .toggle.on { background:var(--orange); }
+    .toggle::after { content:''; position:absolute; top:3px; left:3px; width:21px; height:21px; background:#fff; border-radius:50%; transition:transform .2s; box-shadow:0 2px 4px rgba(0,0,0,.2); }
+    .toggle.on::after { transform:translateX(21px); }
+    .controls { display:flex; gap:8px; margin-top:8px; } .controls button { flex:1; }
+    .last-update { font-size:.75rem; color:var(--muted); text-align:center; margin-top:10px; }
 
-    .status-card {
-      background: var(--card);
-      border-radius: 16px;
-      padding: 20px;
-      margin-bottom: 16px;
-      border: 1px solid rgba(255,255,255,0.06);
-      text-align: center;
-      transition: all 0.3s ease;
-    }
+    .footer { text-align:center; margin-top:18px; font-size:.72rem; color:var(--muted); line-height:1.6; }
+    .footer a { color:var(--ink); font-weight:600; text-decoration:underline; }
+    .flash { position:fixed; inset:0; background:rgba(239,68,68,.25); z-index:100; pointer-events:none; opacity:0; transition:opacity .15s; }
+    .flash.active { opacity:1; }
 
-    .status-card.alert {
-      background: linear-gradient(135deg, #3b1010, #5c1a1a);
-      border-color: var(--danger);
-      animation: pulse-border 1.2s ease-in-out infinite;
-    }
 
-    .status-card.warning {
-      background: linear-gradient(135deg, #3b2a10, #5c401a);
-      border-color: var(--warning);
+    /* peta */
+    .map-card { position:relative; padding:0; overflow:hidden; min-height:360px; background:#CFE3F3; }
+    #map { position:absolute; inset:0; z-index:1; background:#CFE3F3; }
+    .map-card .leaflet-control-attribution { font-size:9px; border-radius:10px 0 0 0; }
+    .leaflet-bar { border:none !important; box-shadow:none !important; display:flex; flex-direction:column; gap:6px; background:none !important; }
+    .leaflet-bar a { width:34px !important; height:34px !important; line-height:34px !important; border-radius:50% !important; border:none !important; background:var(--orange) !important; color:#fff !important; font-weight:700; box-shadow:0 8px 18px -8px rgba(255,122,26,.9); }
+    .map-info { position:absolute; left:16px; bottom:16px; z-index:800; background:#fff; border-radius:18px; padding:10px 16px; box-shadow:0 14px 30px -14px rgba(11,27,58,.55); display:flex; align-items:center; gap:12px; max-width:calc(100% - 90px); }
+    .map-info b { font-size:1.9rem; font-weight:500; letter-spacing:-.05em; line-height:1; }
+    .map-info div { font-size:.78rem; line-height:1.25; min-width:0; }
+    .map-info div strong { display:block; font-size:.86rem; }
+    .map-info div span { color:var(--muted); }
+    .map-btns { position:absolute; right:12px; bottom:16px; z-index:800; display:flex; flex-direction:column; gap:6px; }
+    .map-btns button { width:34px; height:34px; padding:0; display:grid; place-items:center; background:#fff; color:var(--ink); box-shadow:0 8px 18px -8px rgba(11,27,58,.5); }
+    .map-btns button .ic { width:17px; height:17px; }
+    .map-btns button:disabled { opacity:.4; }
+    .mk-loc { position:relative; width:0; height:0; }
+    .mk-loc i { position:absolute; left:-10px; top:-10px; width:20px; height:20px; border-radius:50%; background:var(--orange); border:3px solid #fff; box-shadow:0 0 0 6px rgba(255,122,26,.28), 0 6px 14px rgba(0,0,0,.3); }
+    .mk-loc span { position:absolute; left:0; bottom:18px; transform:translateX(-50%); background:#fff; padding:3px 10px; border-radius:999px; font-weight:700; font-size:12px; white-space:nowrap; box-shadow:0 8px 18px -8px rgba(11,27,58,.55); }
+    .mk-eq { position:relative; width:0; height:0; }
+    .mk-eq b { position:absolute; left:-19px; top:-19px; width:38px; height:38px; border-radius:50%; background:var(--danger); color:#fff; display:grid; place-items:center; font-size:12px; border:3px solid #fff; box-shadow:0 0 0 7px rgba(239,68,68,.28), 0 8px 16px rgba(0,0,0,.3); }
+    @media (max-width:860px) { .map-card { min-height:320px; } }
+    @media (max-width:860px) {
+      .grid { grid-template-columns:1fr; grid-template-areas:"status" "weather" "map" "eq" "warn" "alarm"; }
+      .searchbox { max-width:none; flex-basis:100%; order:3; }
     }
-
-    .status-card.safe {
-      border-color: rgba(34, 197, 94, 0.3);
+    @media (max-width:520px) {
+      body { padding:10px 8px 24px; }
+      .frame { border-width:4px; border-radius:30px; padding:14px; }
+      .chip { min-width:0; flex:1; }
     }
-
-    @keyframes pulse-border {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
-      50% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
-    }
-
-    .status-icon {
-      font-size: 3.2rem;
-      margin-bottom: 8px;
-      line-height: 1;
-    }
-
-    .status-title {
-      font-size: 1.35rem;
-      font-weight: 700;
-      margin-bottom: 4px;
-    }
-
-    .status-desc {
-      color: var(--muted);
-      font-size: 0.9rem;
-    }
-
-    .status-card.alert .status-desc {
-      color: #fca5a5;
-    }
-
-    .card {
-      background: var(--card);
-      border-radius: 14px;
-      padding: 16px;
-      margin-bottom: 14px;
-      border: 1px solid rgba(255,255,255,0.06);
-    }
-
-    .card h2 {
-      font-size: 0.95rem;
-      font-weight: 600;
-      margin-bottom: 12px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    .search-row {
-      display: flex;
-      gap: 8px;
-    }
-
-    input[type="text"] {
-      flex: 1;
-      background: #0d1c2e;
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 10px;
-      padding: 12px 14px;
-      color: var(--text);
-      font-size: 1rem;
-      outline: none;
-      transition: border-color 0.2s;
-    }
-
-    input[type="text"]:focus {
-      border-color: var(--accent);
-    }
-
-    input[type="text"]::placeholder {
-      color: #5a7190;
-    }
-
-    button {
-      background: var(--accent);
-      color: white;
-      border: none;
-      border-radius: 10px;
-      padding: 12px 18px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.2s, transform 0.1s;
-      white-space: nowrap;
-    }
-
-    button:active {
-      transform: scale(0.97);
-    }
-
-    button:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    button.secondary {
-      background: #1e3a5f;
-    }
-
-    button.danger {
-      background: var(--danger);
-    }
-
-    button.full {
-      width: 100%;
-      margin-top: 10px;
-    }
-
-    .results {
-      margin-top: 10px;
-      max-height: 180px;
-      overflow-y: auto;
-    }
-
-    .result-item {
-      padding: 10px 12px;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: background 0.15s;
-      font-size: 0.92rem;
-      border-bottom: 1px solid rgba(255,255,255,0.04);
-    }
-
-    .result-item:hover, .result-item:active {
-      background: var(--card-hover);
-    }
-
-    .result-item .path {
-      font-size: 0.78rem;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-
-    .selected-loc {
-      background: #0d1c2e;
-      border-radius: 10px;
-      padding: 12px 14px;
-      margin-top: 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .selected-loc .name {
-      font-weight: 600;
-    }
-
-    .selected-loc .path {
-      font-size: 0.8rem;
-      color: var(--muted);
-    }
-
-    .selected-loc button {
-      padding: 6px 12px;
-      font-size: 0.8rem;
-      background: #2a3f5f;
-    }
-
-    .controls {
-      display: flex;
-      gap: 8px;
-      margin-top: 12px;
-    }
-
-    .controls button {
-      flex: 1;
-    }
-
-    .warning-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .warning-item {
-      background: #0d1c2e;
-      border-radius: 10px;
-      padding: 12px 14px;
-      border-left: 4px solid var(--warning);
-    }
-
-    .warning-item.severe {
-      border-left-color: var(--danger);
-    }
-
-    .warning-item .prov {
-      font-weight: 700;
-      font-size: 0.95rem;
-      margin-bottom: 4px;
-    }
-
-    .warning-item .desc {
-      font-size: 0.85rem;
-      color: var(--muted);
-      line-height: 1.4;
-    }
-
-    .warning-item .time {
-      font-size: 0.75rem;
-      color: #5a7190;
-      margin-top: 6px;
-    }
-
-    .empty {
-      text-align: center;
-      color: var(--muted);
-      padding: 20px;
-      font-size: 0.9rem;
-    }
-
-    .footer {
-      text-align: center;
-      margin-top: 24px;
-      font-size: 0.75rem;
-      color: #5a7190;
-      line-height: 1.6;
-    }
-
-    .footer a {
-      color: var(--rain);
-      text-decoration: none;
-    }
-
-    .last-update {
-      font-size: 0.8rem;
-      color: var(--muted);
-      text-align: center;
-      margin-top: 8px;
-    }
-
-    .sound-toggle {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-top: 8px;
-      font-size: 0.9rem;
-    }
-
-    .toggle {
-      position: relative;
-      width: 48px;
-      height: 26px;
-      background: #2a3f5f;
-      border-radius: 13px;
-      cursor: pointer;
-      transition: background 0.2s;
-    }
-
-    .toggle.on {
-      background: var(--safe);
-    }
-
-    .toggle::after {
-      content: '';
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 20px;
-      height: 20px;
-      background: white;
-      border-radius: 50%;
-      transition: transform 0.2s;
-    }
-
-    .toggle.on::after {
-      transform: translateX(22px);
-    }
-
-    .test-btn {
-      margin-top: 8px;
-      font-size: 0.85rem;
-      padding: 8px;
-      background: #1e3a5f;
-    }
-
-    /* Flash overlay for alert */
-    .flash {
-      position: fixed;
-      inset: 0;
-      background: rgba(239, 68, 68, 0.25);
-      z-index: 100;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.15s;
-    }
-
-    .flash.active {
-      opacity: 1;
-    }
-
-    @media (max-width: 400px) {
-      header h1 { font-size: 1.35rem; }
-      .status-icon { font-size: 2.6rem; }
-    }
-
-    /* ===== GAYA KACA BIRU ===== */
-    :root {
-      --bg: #06226F;
-      --card: rgba(255,255,255,0.11);
-      --card-hover: rgba(255,255,255,0.18);
-      --text: #F5F8FF;
-      --muted: #C0D1F6;
-      --accent: #ffffff;
-      --rain: #BFD8FF;
-      --glass-b: rgba(255,255,255,0.27);
-      --field: rgba(255,255,255,0.10);
-    }
-    body {
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
-      background: linear-gradient(160deg, #031A63, #1D55D0 62%, #8FB0E8) fixed;
-    }
-    .bg-rain {
-      opacity: 1;
-      background:
-        radial-gradient(900px 700px at 6% -10%, #031A63, transparent 64%),
-        radial-gradient(800px 700px at 55% 45%, #1D55D0, transparent 70%),
-        radial-gradient(700px 500px at 92% 88%, #9DB9EA, transparent 66%),
-        radial-gradient(900px 600px at 112% 112%, #C7C6DB, transparent 60%);
-    }
-    .container { max-width: 560px; padding: 14px 12px 40px; }
-    .container::before { content: none; }
-    header {
-      margin: 6px 0 14px; padding: 30px 18px 26px; border-radius: 38px;
-      border: 1px solid var(--glass-b);
-      background: linear-gradient(160deg, rgba(255,255,255,.17), rgba(255,255,255,.05));
-      backdrop-filter: blur(30px) saturate(1.4); -webkit-backdrop-filter: blur(30px) saturate(1.4);
-      box-shadow: 0 30px 70px -32px rgba(0,10,60,.65), inset 0 1px 0 rgba(255,255,255,.28);
-    }
-    header h1 { font-size: clamp(2rem, 8vw, 2.8rem); font-weight: 500; letter-spacing: -.05em; line-height: 1.05; flex-direction: column; gap: 6px; }
-    header h1 span.icon { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; border: 1px solid rgba(255,255,255,.6); font-size: 1.5rem; }
-    header p { color: var(--muted); font-size: .92rem; margin-top: 12px; }
-    .status-card, .card {
-      border: 1px solid var(--glass-b);
-      backdrop-filter: blur(26px) saturate(1.4); -webkit-backdrop-filter: blur(26px) saturate(1.4);
-      box-shadow: 0 24px 60px -32px rgba(0,10,60,.6), inset 0 1px 0 rgba(255,255,255,.25);
-    }
-    .status-card { border-radius: 30px; padding: 26px 20px; }
-    .card { border-radius: 28px; padding: 20px; }
-    .status-card.alert { background: linear-gradient(135deg, rgba(239,68,68,.45), rgba(127,29,29,.55)); border-color: #fca5a5; }
-    .status-card.warning { background: linear-gradient(135deg, rgba(245,158,11,.4), rgba(120,53,15,.5)); border-color: #fcd34d; }
-    .status-card.safe { border-color: var(--glass-b); }
-    .status-title { font-weight: 600; letter-spacing: -.03em; font-size: 1.5rem; }
-    .card h2 { text-transform: none; letter-spacing: -.01em; font-size: 1rem; font-weight: 600; color: var(--text); }
-    input[type="text"] { background: var(--field); border: 1.5px solid var(--glass-b); border-radius: 999px; padding: 13px 18px; }
-    input[type="text"]:focus { border-color: #fff; box-shadow: 0 0 0 4px rgba(140,185,255,.35); }
-    input[type="text"]::placeholder { color: #9FB6E6; }
-    button { background: #fff; color: #0B2A7A; border-radius: 999px; font-weight: 700; box-shadow: 0 14px 30px -14px rgba(0,15,80,.7); }
-    button.secondary, .test-btn { background: rgba(255,255,255,.14); color: var(--text); border: 1px solid var(--glass-b); box-shadow: none; }
-    button.danger { background: var(--danger); color: #fff; }
-    .selected-loc, .warning-item { background: var(--field); border: 1px solid var(--glass-b); border-radius: 18px; }
-    .selected-loc button { background: rgba(255,255,255,.18); color: var(--text); box-shadow: none; border: 1px solid var(--glass-b); }
-    .warning-item { border-left-width: 4px; }
-    .warning-item .time, .footer { color: #A9BFEA; }
-    .result-item { border-radius: 14px; border-bottom-color: rgba(255,255,255,.1); }
-    .toggle { background: rgba(255,255,255,.25); }
-    .footer a { color: #fff; text-decoration: underline; }
-
-    .ic { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; vertical-align: -.15em; }
-    header h1 span.icon .ic { width: 26px; height: 26px; }
-    .status-icon { display: grid; place-items: center; width: 76px; height: 76px; margin: 0 auto 14px; border-radius: 50%; background: rgba(255,255,255,.14); border: 1px solid var(--glass-b); box-shadow: inset 0 1px 0 rgba(255,255,255,.3); }
-    .status-icon .ic { width: 36px; height: 36px; stroke-width: 1.6; }
-    .status-card.alert .status-icon { background: rgba(239,68,68,.35); }
-    .status-card.safe .status-icon { color: #86efac; }
-    .status-card.warning .status-icon { color: #fde68a; }
-    .test-btn { display: flex; align-items: center; justify-content: center; gap: 8px; }
   </style>
 </head>
 <body>
   <div class="bg-rain"></div>
   <div class="flash" id="flash"></div>
 
-  <div class="container">
-    <header>
-      <h1><span class="icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 16.2A4.5 4.5 0 0 0 17.5 8h-1.8A7 7 0 1 0 4 14.9"/><path d="M8 19v2M12 18v3M16 19v2"/></svg></span> Siaga Hujan BMKG</h1>
-      <p>Peringatan dini cuaca real-time dari BMKG</p>
+  <div class="frame">
+    <header class="topbar">
+      <div class="hello"><small>Data real-time dari BMKG</small><h1>Siaga Cuaca &amp; Gempa</h1></div>
+      <div class="searchbox">
+        <div class="search-row">
+          <input type="text" id="searchInput" placeholder="Cari kota / kecamatan..." autocomplete="off" />
+          <button id="searchBtn">Cari</button>
+        </div>
+        <div class="results" id="results"></div>
+      </div>
     </header>
 
-    <!-- Status -->
-    <div class="status-card safe" id="statusCard">
-      <div class="status-icon" id="statusIcon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg></div>
-      <div class="status-title" id="statusTitle">Siap Memantau</div>
-      <div class="status-desc" id="statusDesc">Pilih lokasi dulu, lalu mulai pantau</div>
-    </div>
-
-    <!-- Lokasi -->
-    <div class="card">
-      <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg> Lokasi</h2>
-      <div class="search-row">
-        <input type="text" id="searchInput" placeholder="Cari kota / kecamatan..." autocomplete="off" />
-        <button id="searchBtn">Cari</button>
+    <div class="grid">
+      <div class="status-card safe a-status" id="statusCard">
+        <div class="status-icon" id="statusIcon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg></div>
+        <div class="status-title" id="statusTitle">Siap Memantau</div>
+        <div class="status-desc" id="statusDesc">Pilih lokasi dulu, lalu mulai pantau</div>
       </div>
-      <div class="results" id="results"></div>
-      <div class="selected-loc" id="selectedLoc" style="display:none;">
-        <div>
-          <div class="name" id="locName">-</div>
-          <div class="path" id="locPath">-</div>
+
+      <div class="card weather-card a-weather" id="weatherCard">
+        <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/></svg> Cuaca Sekarang</h2>
+        <div class="selected-loc" id="selectedLoc" style="display:none;">
+          <div>
+            <div class="name" id="locName">-</div>
+            <div class="path" id="locPath">-</div>
+          </div>
+          <button class="small secondary" id="clearLoc">Ganti</button>
         </div>
-        <button id="clearLoc">Ganti</button>
+        <div id="weatherContent">
+          <div class="empty">Pilih lokasi untuk lihat cuaca</div>
+        </div>
       </div>
-    </div>
 
-    <!-- Kontrol -->
-    <div class="card">
-      <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg> Kontrol Alarm</h2>
-      <div class="sound-toggle">
-        <span>Suara Alarm</span>
-        <div class="toggle on" id="soundToggle"></div>
+      <div class="card map-card a-map">
+        <div id="map"></div>
+        <div class="map-info"><b id="miT">--</b><div><strong id="miD">Pilih lokasi</strong><span id="miN">Peta akan menandai lokasi dan gempa terkini</span></div></div>
+        <div class="map-btns">
+          <button id="mapGoLoc" title="Ke lokasi saya" disabled><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button>
+          <button id="mapGoEq" title="Ke lokasi gempa" disabled><svg class="ic" viewBox="0 0 24 24"><path d="M2 12h3l2-6 4 12 3-9 2 3h6"/></svg></button>
+        </div>
       </div>
-      <div class="controls">
-        <button id="startBtn" class="full">Mulai Pantau</button>
-      </div>
-      <button class="test-btn full" id="testSoundBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg> Tes Bunyi Alarm</button>
-      <div class="last-update" id="lastUpdate">Belum ada data</div>
-    </div>
 
-    <!-- Daftar Peringatan -->
-    <div class="card">
-      <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg> Peringatan Aktif</h2>
-      <div class="warning-list" id="warningList">
-        <div class="empty">Belum ada data. Mulai pantau dulu.</div>
+      <div class="card eq-box a-eq">
+        <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3l2-6 4 12 3-9 2 3h6"/></svg> Gempa Terkini</h2>
+        <div id="eqContent">
+          <div class="empty">Memuat data gempa...</div>
+        </div>
+      </div>
+
+      <div class="card warn-box a-warn">
+        <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg> Peringatan Hujan Aktif</h2>
+        <div class="warning-list" id="warningList">
+          <div class="empty">Belum ada data</div>
+        </div>
+      </div>
+
+      <div class="card alarm-box a-alarm">
+        <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg> Kontrol Alarm</h2>
+        <div class="sound-toggle">
+          <span>Suara Alarm (hanya hujan lebat)</span>
+          <div class="toggle on" id="soundToggle"></div>
+        </div>
+        <p style="font-size:0.78rem;color:var(--muted);margin-top:8px;">
+          Alarm hanya bunyi maksimal 1× per jam, dan hanya kalau ada peringatan hujan lebat di lokasi kamu.
+        </p>
+        <div class="controls">
+          <button id="startBtn" class="full">Mulai Pantau</button>
+        </div>
+        <button class="secondary full" id="testSoundBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg> Tes Bunyi Alarm</button>
+        <div class="last-update" id="lastUpdate">Belum ada data</div>
       </div>
     </div>
 
     <div class="footer">
-      Data resmi dari <strong>BMKG</strong> (Badan Meteorologi, Klimatologi, dan Geofisika)<br>
-      Sumber: <a href="https://www.bmkg.go.id" target="_blank" rel="noopener">bmkg.go.id</a> · 
+      Data resmi dari <strong>BMKG</strong> · Sumber: <a href="https://www.bmkg.go.id" target="_blank" rel="noopener">bmkg.go.id</a> ·
       API: <a href="https://bmkg-api.dhanypedia.com" target="_blank" rel="noopener">bmkg-api</a><br>
-      Web ini hanya alat bantu. Selalu cek kanal resmi BMKG.
+      Selalu cek kanal resmi BMKG untuk keputusan penting.
     </div>
   </div>
 
   <script>
-    // ============ State ============
     const state = {
-      location: null,       // { code, name, path, level }
+      location: null,
       monitoring: false,
       soundEnabled: true,
       lastWarnings: [],
@@ -548,9 +247,10 @@
       audioCtx: null,
       isPlaying: false,
       alertActive: false,
+      lastAlarmTime: 0,
+      ALARM_COOLDOWN: 60 * 60 * 1000,
     };
 
-    // ============ DOM ============
     const $ = id => document.getElementById(id);
     const statusCard = $('statusCard');
     const statusIcon = $('statusIcon');
@@ -569,8 +269,9 @@
     const warningList = $('warningList');
     const lastUpdate = $('lastUpdate');
     const flash = $('flash');
+    const weatherContent = $('weatherContent');
+    const eqContent = $('eqContent');
 
-    // ============ Audio (Siren panjang kayak alarm tsunami) ============
     function getAudioCtx() {
       if (!state.audioCtx) {
         state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -581,11 +282,9 @@
     function playSiren(duration = 12) {
       if (!state.soundEnabled || state.isPlaying) return;
       state.isPlaying = true;
-
       try {
         const ctx = getAudioCtx();
         if (ctx.state === 'suspended') ctx.resume();
-
         const now = ctx.currentTime;
         const osc1 = ctx.createOscillator();
         const osc2 = ctx.createOscillator();
@@ -593,59 +292,36 @@
         const gain = ctx.createGain();
         const lfo = ctx.createOscillator();
         const lfoGain = ctx.createGain();
-
-        // Classic air-raid / tsunami siren sound
         osc1.type = 'sawtooth';
         osc2.type = 'sawtooth';
         osc3.type = 'square';
-
-        // Continuous rising-falling sweep (ungg gggg panjang)
-        const cycle = 2.8; // detik per naik-turun
+        const cycle = 2.8;
         let t = now;
         while (t < now + duration) {
           osc1.frequency.setValueAtTime(480, t);
           osc1.frequency.linearRampToValueAtTime(980, t + cycle * 0.5);
           osc1.frequency.linearRampToValueAtTime(480, t + cycle);
-
           osc2.frequency.setValueAtTime(620, t);
           osc2.frequency.linearRampToValueAtTime(1250, t + cycle * 0.5);
           osc2.frequency.linearRampToValueAtTime(620, t + cycle);
-
           osc3.frequency.setValueAtTime(380, t);
           osc3.frequency.linearRampToValueAtTime(780, t + cycle * 0.5);
           osc3.frequency.linearRampToValueAtTime(380, t + cycle);
-
           t += cycle;
         }
-
-        // Volume envelope - lebih keras & panjang
         gain.gain.setValueAtTime(0, now);
         gain.gain.linearRampToValueAtTime(0.42, now + 0.15);
         gain.gain.setValueAtTime(0.42, now + duration - 0.6);
         gain.gain.linearRampToValueAtTime(0, now + duration);
-
-        // Tremolo biar makin ngeri
         lfo.type = 'sine';
         lfo.frequency.value = 6.5;
         lfoGain.gain.value = 0.12;
         lfo.connect(lfoGain);
         lfoGain.connect(gain.gain);
-
-        osc1.connect(gain);
-        osc2.connect(gain);
-        osc3.connect(gain);
+        osc1.connect(gain); osc2.connect(gain); osc3.connect(gain);
         gain.connect(ctx.destination);
-
-        osc1.start(now);
-        osc2.start(now);
-        osc3.start(now);
-        lfo.start(now);
-        osc1.stop(now + duration);
-        osc2.stop(now + duration);
-        osc3.stop(now + duration);
-        lfo.stop(now + duration);
-
-        // Visual flash lebih lama
+        osc1.start(now); osc2.start(now); osc3.start(now); lfo.start(now);
+        osc1.stop(now + duration); osc2.stop(now + duration); osc3.stop(now + duration); lfo.stop(now + duration);
         let flashes = 0;
         const maxFlashes = Math.floor(duration * 4);
         const flashInterval = setInterval(() => {
@@ -656,16 +332,11 @@
             flash.classList.remove('active');
           }
         }, 180);
-
-        // Getar panjang
         if (navigator.vibrate) {
           const pattern = [];
-          for (let i = 0; i < 8; i++) {
-            pattern.push(400, 120);
-          }
+          for (let i = 0; i < 8; i++) pattern.push(400, 120);
           navigator.vibrate(pattern);
         }
-
         setTimeout(() => { state.isPlaying = false; }, duration * 1000 + 150);
       } catch (e) {
         console.warn('Audio error:', e);
@@ -673,148 +344,318 @@
       }
     }
 
-    // ============ API ============
+    function canPlayAlarm() {
+      return Date.now() - state.lastAlarmTime > state.ALARM_COOLDOWN;
+    }
+
+    function triggerAlarmIfAllowed() {
+      if (!state.soundEnabled || !state.monitoring) return;
+      if (!canPlayAlarm()) return;
+      state.lastAlarmTime = Date.now();
+      playSiren(12);
+    }
+
     const API = 'https://bmkg-api.dhanypedia.com';
 
+
+    // ============ Peta ============
+    var MAP = { m: null, loc: null, eq: null, locLL: null, eqLL: null, cache: {} };
+    function ensureMap() {
+      if (MAP.m || typeof L === 'undefined') return MAP.m;
+      MAP.m = L.map('map', { zoomControl: false, scrollWheelZoom: false }).setView([-2.5, 118], 5);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 18, subdomains: 'abcd', attribution: '© OpenStreetMap © CARTO' }).addTo(MAP.m);
+      L.control.zoom({ position: 'topright' }).addTo(MAP.m);
+      setTimeout(function () { MAP.m.invalidateSize(); }, 300);
+      window.addEventListener('resize', function () { MAP.m.invalidateSize(); });
+      return MAP.m;
+    }
+    function parseCoordStr(str) {
+      var m = String(str).match(/(-?\d+(?:\.\d+)?)\s*(LS|LU|S|N)?[^\d-]+(-?\d+(?:\.\d+)?)\s*(BT|BB|E|W)?/i);
+      if (!m) return null;
+      var la = parseFloat(m[1]), lo = parseFloat(m[3]);
+      if (m[2] && /^(LS|S)$/i.test(m[2])) la = -Math.abs(la);
+      if (m[4] && /^(BB|W)$/i.test(m[4])) lo = -Math.abs(lo);
+      return (isFinite(la) && isFinite(lo)) ? [la, lo] : null;
+    }
+    function pickLatLon(o, depth) {
+      depth = depth || 0;
+      if (!o || typeof o !== 'object' || depth > 3) return null;
+      var pairs = [['lat','lon'],['lat','lng'],['latitude','longitude'],['lintang','bujur']];
+      for (var i = 0; i < pairs.length; i++) {
+        var la = parseFloat(o[pairs[i][0]]), lo = parseFloat(o[pairs[i][1]]);
+        if (isFinite(la) && isFinite(lo)) return [la, lo];
+      }
+      var keys = ['coordinates','coordinate','coords','koordinat','location','lokasi','point','data','wilayah'];
+      for (var k = 0; k < keys.length; k++) {
+        var v = o[keys[k]];
+        if (!v) continue;
+        if (typeof v === 'string') { var r1 = parseCoordStr(v); if (r1) return r1; }
+        else if (Array.isArray(v) && v.length >= 2 && isFinite(parseFloat(v[0])) && isFinite(parseFloat(v[1]))) {
+          var a = parseFloat(v[0]), b = parseFloat(v[1]);
+          return Math.abs(a) > 90 ? [b, a] : [a, b];
+        } else { var r2 = pickLatLon(v, depth + 1); if (r2) return r2; }
+      }
+      return null;
+    }
+    async function geocode(loc) {
+      var qs = [loc.name + ', ' + (loc.path || ''), loc.path || '', loc.name];
+      for (var i = 0; i < qs.length; i++) {
+        if (!qs[i]) continue;
+        try {
+          var r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=id&q=' + encodeURIComponent(qs[i]));
+          var j = await r.json();
+          if (j && j[0]) return [parseFloat(j[0].lat), parseFloat(j[0].lon)];
+        } catch (e) {}
+      }
+      return null;
+    }
+    function mapButtons() {
+      document.getElementById('mapGoLoc').disabled = !MAP.locLL;
+      document.getElementById('mapGoEq').disabled = !MAP.eqLL;
+    }
+    function setLocMarker(ll, label) {
+      if (!ensureMap()) return;
+      if (MAP.loc) MAP.m.removeLayer(MAP.loc);
+      MAP.loc = L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="mk-loc"><i></i><span>' + label + '</span></div>', iconSize: [0, 0] }) }).addTo(MAP.m);
+      MAP.locLL = ll; mapButtons();
+      MAP.m.flyTo(ll, 12, { duration: 0.8 });
+    }
+    function clearLocMarker() {
+      if (MAP.m && MAP.loc) MAP.m.removeLayer(MAP.loc);
+      MAP.loc = null; MAP.locLL = null; mapButtons();
+    }
+    async function mapWeather(current, fd) {
+      var miT = document.getElementById('miT'), miD = document.getElementById('miD'), miN = document.getElementById('miN');
+      if (!state.location) {
+        clearLocMarker();
+        miT.textContent = '--'; miD.textContent = 'Pilih lokasi'; miN.textContent = 'Peta akan menandai lokasi dan gempa terkini';
+        return;
+      }
+      var hasT = current && isFinite(current.temperature_c);
+      var label = hasT ? Math.round(current.temperature_c) + '°C' : state.location.name;
+      miT.textContent = hasT ? Math.round(current.temperature_c) + '°C' : '--';
+      miD.textContent = (current && current.weather) || state.location.name;
+      miN.textContent = state.location.name;
+      var key = state.location.code;
+      var ll = MAP.cache[key] || pickLatLon(fd) || pickLatLon(current) || pickLatLon(state.location);
+      if (!ll) ll = await geocode(state.location);
+      if (!ll || !state.location || state.location.code !== key) return;
+      MAP.cache[key] = ll;
+      setLocMarker(ll, label);
+    }
+    function mapEq(eq) {
+      var ll = eq ? pickLatLon(eq) : null;
+      if (!ll || !ensureMap()) return;
+      if (MAP.eq) MAP.m.removeLayer(MAP.eq);
+      var mag = eq.magnitude ? Number(eq.magnitude).toFixed(1) : '!';
+      MAP.eq = L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="mk-eq"><b>' + mag + '</b></div>', iconSize: [0, 0] }) }).addTo(MAP.m);
+      MAP.eqLL = ll; mapButtons();
+      if (!MAP.locLL) MAP.m.setView(ll, 6);
+    }
+    document.getElementById('mapGoLoc').addEventListener('click', function () { if (MAP.locLL) MAP.m.flyTo(MAP.locLL, 12, { duration: 0.8 }); });
+    document.getElementById('mapGoEq').addEventListener('click', function () { if (MAP.eqLL) MAP.m.flyTo(MAP.eqLL, 6, { duration: 0.8 }); });
+
     async function searchWilayah(q) {
-      const res = await fetch(`${API}/v1/wilayah/search?q=${encodeURIComponent(q)}`);
+      const res = await fetch(API + '/v1/wilayah/search?q=' + encodeURIComponent(q));
       if (!res.ok) throw new Error('Gagal cari lokasi');
       const json = await res.json();
       return json.data || [];
     }
 
     async function fetchWarnings() {
-      const res = await fetch(`${API}/v1/nowcast`);
+      const res = await fetch(API + '/v1/nowcast');
       if (!res.ok) throw new Error('Gagal ambil peringatan');
       const json = await res.json();
       return json.data || [];
     }
 
-    // ============ Matching logic ============
+    async function fetchWeather(adm4) {
+      const res = await fetch(API + '/v1/weather/' + adm4);
+      if (!res.ok) throw new Error('Gagal ambil cuaca');
+      const json = await res.json();
+      return json.data;
+    }
+
+    async function fetchCurrentWeather(adm4) {
+      const res = await fetch(API + '/v1/weather/' + adm4 + '/current');
+      if (!res.ok) return null;
+      const json = await res.json();
+      return json.data && json.data.current ? json.data.current : null;
+    }
+
+    async function fetchEarthquake() {
+      const res = await fetch(API + '/v1/earthquake/latest');
+      if (!res.ok) throw new Error('Gagal ambil gempa');
+      const json = await res.json();
+      return json.data;
+    }
+
     function isRelevant(warning, loc) {
-      if (!loc) return true; // show all if no location
-
-      const text = (
-        (warning.province || '') + ' ' +
-        (warning.description || '') + ' ' +
-        (warning.code || '')
-      ).toLowerCase();
-
+      if (!loc) return false;
+      const text = ((warning.province || '') + ' ' + (warning.description || '')).toLowerCase();
       const name = (loc.name || '').toLowerCase();
-      const path = (loc.path || loc.full_path || '').toLowerCase();
-
-      // Match by province name or path
+      const path = (loc.path || '').toLowerCase();
       if (text.includes(name)) return true;
-      if (path && text.includes(path.split('>')[0].trim().toLowerCase())) return true;
-
-      // Common province aliases
+      const prov = (path.split('>')[0] || '').trim().toLowerCase();
+      if (prov && text.includes(prov)) return true;
       const aliases = {
         'dki jakarta': ['jakarta', 'dki'],
-        'jawa barat': ['jabar', 'bandung', 'bogor', 'bekasi', 'depok', 'cirebon'],
-        'jawa tengah': ['jateng', 'semarang', 'solo', 'yogyakarta'],
-        'jawa timur': ['jatim', 'surabaya', 'malang'],
-        'banten': ['tangerang', 'serang', 'cilegon'],
+        'jawa barat': ['jabar', 'bandung', 'bogor', 'bekasi', 'depok', 'cirebon', 'karawang'],
+        'jawa tengah': ['jateng', 'semarang', 'solo', 'surakarta', 'pekalongan'],
+        'di yogyakarta': ['yogyakarta', 'jogja', 'yogya'],
+        'jawa timur': ['jatim', 'surabaya', 'malang', 'sidoarjo'],
+        'banten': ['tangerang', 'serang', 'cilegon', 'pandeglang'],
       };
-
-      for (const [prov, keys] of Object.entries(aliases)) {
-        if (text.includes(prov) || keys.some(k => text.includes(k))) {
-          if (path.includes(prov) || name.includes(prov) || keys.some(k => name.includes(k) || path.includes(k))) {
-            return true;
-          }
+      for (const p in aliases) {
+        const keys = aliases[p];
+        if ((text.includes(p) || keys.some(k => text.includes(k))) &&
+            (path.includes(p) || name.includes(p) || keys.some(k => name.includes(k) || path.includes(k)))) {
+          return true;
         }
       }
-
       return false;
     }
 
-    // ============ UI Updates ============
-    function setStatus(type, title, desc) {
+    function isHeavyRain(warning) {
+      return /hujan lebat|hujan sangat|hujan ekstrem|petir|badai|angin kencang/i.test(warning.description || '');
+    }
+
+const WX = {"sun": "<svg class=\"wi\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><circle cx=\"32\" cy=\"32\" r=\"11\" fill=\"#FFC93C\"/><g stroke=\"#FFB020\" stroke-width=\"3\" stroke-linecap=\"round\"><path d=\"M32 9v6M32 49v6M9 32h6M49 32h6M15.7 15.7l4.2 4.2M44.1 44.1l4.2 4.2M15.7 48.3l4.2-4.2M44.1 19.9l4.2-4.2\"/></g></svg>", "part": "<svg class=\"wi\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><circle cx=\"23\" cy=\"24\" r=\"9\" fill=\"#FFC93C\"/><g stroke=\"#FFB020\" stroke-width=\"2.6\" stroke-linecap=\"round\"><path d=\"M23 8v4M8 24h4M12.4 13.4l2.8 2.8M33.6 13.4l-2.8 2.8\"/></g><path transform=\"translate(5 3)\" d=\"M19 48h27a10.5 10.5 0 0 0 1.6-20.9A14.5 14.5 0 0 0 19.8 30 9 9 0 0 0 19 48z\" fill=\"#F4F8FF\" stroke=\"#A9C3EE\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/></svg>", "cloud": "<svg class=\"wi\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path transform=\"translate(-6 -6) scale(.9)\" d=\"M19 48h27a10.5 10.5 0 0 0 1.6-20.9A14.5 14.5 0 0 0 19.8 30 9 9 0 0 0 19 48z\" fill=\"#D5E2F8\" stroke=\"#A9C3EE\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path transform=\"translate(2 2)\" d=\"M19 48h27a10.5 10.5 0 0 0 1.6-20.9A14.5 14.5 0 0 0 19.8 30 9 9 0 0 0 19 48z\" fill=\"#F4F8FF\" stroke=\"#A9C3EE\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/></svg>", "rain": "<svg class=\"wi\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path transform=\"translate(0 -8)\" d=\"M19 48h27a10.5 10.5 0 0 0 1.6-20.9A14.5 14.5 0 0 0 19.8 30 9 9 0 0 0 19 48z\" fill=\"#F4F8FF\" stroke=\"#A9C3EE\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path d=\"M24 41l-3 8M33 41l-3 8M42 41l-3 8\" stroke=\"#4C9BFF\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>", "heavy": "<svg class=\"wi\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path transform=\"translate(0 -9)\" d=\"M19 48h27a10.5 10.5 0 0 0 1.6-20.9A14.5 14.5 0 0 0 19.8 30 9 9 0 0 0 19 48z\" fill=\"#9FB1D3\" stroke=\"#7F93BA\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path d=\"M22 40l-3 8M31 40l-3 8M40 40l-3 8M49 40l-3 8\" stroke=\"#4C9BFF\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M33 44l-6 9h5l-2 7 9-11h-5l3-5z\" fill=\"#FFC93C\"/></svg>", "storm": "<svg class=\"wi\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path transform=\"translate(0 -9)\" d=\"M19 48h27a10.5 10.5 0 0 0 1.6-20.9A14.5 14.5 0 0 0 19.8 30 9 9 0 0 0 19 48z\" fill=\"#9FB1D3\" stroke=\"#7F93BA\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path d=\"M35 35l-8 12h6l-3 9 11-14h-6l4-7z\" fill=\"#FFC93C\" stroke=\"#E8A800\" stroke-width=\"1\" stroke-linejoin=\"round\"/></svg>", "fog": "<svg class=\"wi\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><path transform=\"translate(0 -8)\" d=\"M19 48h27a10.5 10.5 0 0 0 1.6-20.9A14.5 14.5 0 0 0 19.8 30 9 9 0 0 0 19 48z\" fill=\"#F4F8FF\" stroke=\"#A9C3EE\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path d=\"M14 46h36M20 53h26\" stroke=\"#A9C3EE\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>"};
+    function weatherEmoji(desc) {
+      if (!desc) return WX.part;
+      const d = desc.toLowerCase();
+      if (d.includes('hujan lebat') || d.includes('hujan sangat')) return WX.heavy;
+      if (d.includes('petir') || d.includes('badai')) return WX.storm;
+      if (d.includes('hujan')) return WX.rain;
+      if (d.includes('berawan tebal') || d.includes('mendung')) return WX.cloud;
+      if (d.includes('berawan')) return WX.part;
+      if (d.includes('cerah')) return WX.sun;
+      if (d.includes('kabut')) return WX.fog;
+      return WX.part;
+    }
+
+        function setStatus(type, title, desc) {
       statusCard.className = 'status-card ' + type;
-      const ICONS = {
-        alert: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18v-6a5 5 0 0 1 10 0v6"/><path d="M5 21h14M12 2v2M3.5 6.5l1.4 1.4M20.5 6.5l-1.4 1.4"/><path d="M5 18h14v3H5z"/></svg>',
-        warning: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
-        safe: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>',
-        wait: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>'
-      };
+      const ICONS = {"alert": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 18v-6a5 5 0 0 1 10 0v6\"/><path d=\"M5 21h14M12 2v2M3.5 6.5l1.4 1.4M20.5 6.5l-1.4 1.4\"/><path d=\"M5 18h14v3H5z\"/></svg>", "warning": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z\"/><path d=\"M12 9v4M12 17h.01\"/></svg>", "safe": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m8 12 3 3 5-6\"/></svg>", "wait": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2\"/></svg>"};
       statusIcon.innerHTML = ICONS[type] || ICONS.wait;
       statusTitle.textContent = title;
       statusDesc.textContent = desc;
     }
 
-    function renderWarnings(list, relevantOnly = false) {
-      const filtered = relevantOnly && state.location
-        ? list.filter(w => isRelevant(w, state.location))
-        : list;
-
-      if (!filtered.length) {
-        warningList.innerHTML = `<div class="empty">${list.length ? 'Tidak ada peringatan di lokasi kamu' : 'Tidak ada peringatan aktif saat ini'}</div>`;
+    function renderWeather(current, forecastData) {
+      mapWeather(current, forecastData);
+      if (!current && !forecastData) {
+        weatherContent.innerHTML = '<div class="empty">Pilih lokasi untuk lihat cuaca</div>';
         return;
       }
+      let html = '';
+      if (current) {
+        html += '<div class="weather-now"><div class="wn-main"><div class="temp">' + Math.round(current.temperature_c) + '<span>°C</span></div><div class="desc">' + (current.weather || '-') + '</div><div class="chips"><div class="chip lime"><small>Kelembapan</small><b>' + (current.humidity_pct ?? '-') + '%</b></div><div class="chip"><small>Angin' + (current.wind_direction ? ' · ' + current.wind_direction : '') + '</small><b>' + (current.wind_speed_kmh ?? '-') + ' km/j</b></div></div></div><div class="wn-icon">' + weatherEmoji(current.weather) + '</div></div>';
+      }
+      if (forecastData && forecastData.forecast && forecastData.forecast.length) {
+        const entries = [];
+        for (const day of forecastData.forecast) {
+          for (const e of (day.entries || [])) entries.push(e);
+        }
+        const upcoming = entries.slice(0, 6);
+        if (upcoming.length) {
+          html += '<div class="forecast-row">';
+          for (const e of upcoming) {
+            const time = (e.local_datetime || '').slice(11, 16) || '-';
+            html += '<div class="forecast-item"><div class="time">' + time + '</div><div class="icon">' + weatherEmoji(e.weather) + '</div><div class="t">' + Math.round(e.temperature_c) + '°</div><div class="w">' + (e.weather || '-') + '</div></div>';
+          }
+          html += '</div>';
+        }
+      }
+      weatherContent.innerHTML = html || '<div class="empty">Data cuaca belum tersedia</div>';
+    }
 
-      warningList.innerHTML = filtered.map(w => {
-        const isHeavy = /lebat|sangat|ekstrem|petir|badai/i.test(w.description || '');
-        const time = w.published_at
-          ? new Date(w.published_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })
-          : '-';
-        return `
-          <div class="warning-item ${isHeavy ? 'severe' : ''}">
-            <div class="prov">${w.province || 'Wilayah'}</div>
-            <div class="desc">${w.description || 'Peringatan cuaca aktif'}</div>
-            <div class="time">Diterbitkan: ${time}</div>
-          </div>
-        `;
+    function renderEarthquake(eq) {
+      mapEq(eq);
+      if (!eq) {
+        eqContent.innerHTML = '<div class="empty">Tidak ada data gempa</div>';
+        return;
+      }
+      const mag = eq.magnitude || 0;
+      const isBig = mag >= 5.0;
+      const time = eq.datetime ? new Date(eq.datetime).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }) : '-';
+      eqContent.innerHTML = '<div class="eq-card ' + (isBig ? 'big' : '') + '"><div class="eq-mag">M ' + mag.toFixed(1) + '</div><div class="eq-region">' + (eq.region || '-') + '</div><div class="eq-meta">Kedalaman ' + (eq.depth_km ?? '-') + ' km · ' + time + '<br>' + (eq.felt_report ? 'Dirasakan: ' + eq.felt_report : (eq.tsunami_potential || '')) + '</div></div>';
+    }
+
+    function renderWarnings(list) {
+      const relevant = state.location ? list.filter(w => isRelevant(w, state.location)) : list;
+      if (!relevant.length) {
+        warningList.innerHTML = '<div class="empty">' + (list.length ? 'Tidak ada peringatan di lokasi kamu' : 'Tidak ada peringatan aktif saat ini') + '</div>';
+        return;
+      }
+      warningList.innerHTML = relevant.map(w => {
+        const heavy = isHeavyRain(w);
+        const time = w.published_at ? new Date(w.published_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }) : '-';
+        return '<div class="warning-item ' + (heavy ? 'severe' : '') + '"><div class="prov">' + (w.province || 'Wilayah') + '</div><div class="desc">' + (w.description || 'Peringatan cuaca aktif') + '</div><div class="time">Diterbitkan: ' + time + '</div></div>';
       }).join('');
     }
 
     function updateLastUpdate() {
-      const now = new Date().toLocaleTimeString('id-ID');
-      lastUpdate.textContent = `Update terakhir: ${now}`;
+      lastUpdate.textContent = 'Update terakhir: ' + new Date().toLocaleTimeString('id-ID');
     }
 
-    // ============ Core monitor ============
-    async function checkWarnings(playIfNew = true) {
+    async function loadWeather() {
+      if (!state.location || !state.location.code) {
+        renderWeather(null, null);
+        return;
+      }
+      let adm4 = state.location.code;
+      if (adm4.split('.').length < 4) {
+        weatherContent.innerHTML = '<div class="empty">Pilih sampai tingkat kelurahan/desa biar akurat</div>';
+        return;
+      }
       try {
-        const warnings = await fetchWarnings();
-        state.lastWarnings = warnings;
-        updateLastUpdate();
-
-        const relevant = state.location
-          ? warnings.filter(w => isRelevant(w, state.location))
-          : warnings;
-
-        renderWarnings(warnings, !!state.location);
-
-        if (relevant.length > 0) {
-          const wasAlert = state.alertActive;
-          state.alertActive = true;
-          setStatus(
-            'alert',
-            'SIAGA HUJAN!',
-            `${relevant.length} peringatan aktif${state.location ? ' di sekitar lokasi kamu' : ''}`
-          );
-          if (playIfNew && state.monitoring) {
-            playSiren(12);
-          }
-        } else if (warnings.length > 0 && !state.location) {
-          state.alertActive = false;
-          setStatus('warning', 'Ada Peringatan Nasional', `${warnings.length} peringatan aktif di Indonesia`);
-        } else {
-          state.alertActive = false;
-          setStatus('safe', 'Aman', state.location
-            ? 'Tidak ada peringatan di lokasi kamu'
-            : 'Tidak ada peringatan aktif saat ini');
-        }
-      } catch (err) {
-        console.error(err);
-        setStatus('warning', 'Gagal Ambil Data', 'Cek koneksi internet lalu coba lagi');
+        const results = await Promise.all([fetchCurrentWeather(adm4), fetchWeather(adm4)]);
+        renderWeather(results[0], results[1]);
+      } catch (e) {
+        weatherContent.innerHTML = '<div class="empty">Gagal memuat cuaca</div>';
       }
     }
 
-    // ============ Events ============
+    async function loadEarthquake() {
+      try {
+        const eq = await fetchEarthquake();
+        renderEarthquake(eq);
+      } catch (e) {
+        eqContent.innerHTML = '<div class="empty">Gagal memuat data gempa</div>';
+      }
+    }
+
+    async function checkAll(playIfNeeded) {
+      try {
+        const warnings = await fetchWarnings();
+        await Promise.all([loadEarthquake(), loadWeather()]);
+        state.lastWarnings = warnings;
+        updateLastUpdate();
+        renderWarnings(warnings);
+
+        const relevant = state.location ? warnings.filter(w => isRelevant(w, state.location)) : [];
+        const heavyRelevant = relevant.filter(isHeavyRain);
+
+        if (heavyRelevant.length > 0) {
+          state.alertActive = true;
+          setStatus('alert', 'SIAGA HUJAN LEBAT!', heavyRelevant.length + ' peringatan di sekitar lokasi kamu');
+          if (playIfNeeded) triggerAlarmIfAllowed();
+        } else if (relevant.length > 0) {
+          state.alertActive = false;
+          setStatus('warning', 'Ada Peringatan', relevant.length + ' peringatan (bukan hujan lebat)');
+        } else {
+          state.alertActive = false;
+          setStatus('safe', 'Aman', state.location ? 'Tidak ada peringatan hujan di lokasi kamu' : 'Pilih lokasi & mulai pantau');
+        }
+      } catch (err) {
+        console.error(err);
+        setStatus('warning', 'Gagal Ambil Data', 'Cek koneksi internet');
+      }
+    }
+
     searchBtn.addEventListener('click', doSearch);
-    searchInput.addEventListener('keydown', e => {
-      if (e.key === 'Enter') doSearch();
-    });
+    searchInput.addEventListener('keydown', function(e) { if (e.key === 'Enter') doSearch(); });
 
     async function doSearch() {
       const q = searchInput.value.trim();
@@ -826,15 +667,11 @@
           resultsEl.innerHTML = '<div class="empty">Tidak ketemu. Coba nama lain.</div>';
           return;
         }
-        resultsEl.innerHTML = data.slice(0, 12).map(item => `
-          <div class="result-item" data-code="${item.code}" data-name="${item.name}" data-path="${item.full_path || item.name}" data-level="${item.level || ''}">
-            <div>${item.name}</div>
-            <div class="path">${item.full_path || item.level || ''}</div>
-          </div>
-        `).join('');
-
-        resultsEl.querySelectorAll('.result-item').forEach(el => {
-          el.addEventListener('click', () => {
+        resultsEl.innerHTML = data.slice(0, 12).map(function(item) {
+          return '<div class="result-item" data-code="' + item.code + '" data-name="' + item.name + '" data-path="' + (item.full_path || item.name) + '" data-level="' + (item.level || '') + '"><div>' + item.name + '</div><div class="path">' + (item.full_path || item.level || '') + '</div></div>';
+        }).join('');
+        resultsEl.querySelectorAll('.result-item').forEach(function(el) {
+          el.addEventListener('click', function() {
             state.location = {
               code: el.dataset.code,
               name: el.dataset.name,
@@ -846,7 +683,8 @@
             selectedLoc.style.display = 'flex';
             resultsEl.innerHTML = '';
             searchInput.value = '';
-            if (state.monitoring) checkWarnings(false);
+            loadWeather();
+            if (state.monitoring) checkAll(false);
           });
         });
       } catch (e) {
@@ -854,26 +692,25 @@
       }
     }
 
-    clearLoc.addEventListener('click', () => {
+    clearLoc.addEventListener('click', function() {
       state.location = null;
       selectedLoc.style.display = 'none';
-      if (state.monitoring) checkWarnings(false);
+      renderWeather(null, null);
+      if (state.monitoring) checkAll(false);
     });
 
-    soundToggle.addEventListener('click', () => {
+    soundToggle.addEventListener('click', function() {
       state.soundEnabled = !state.soundEnabled;
       soundToggle.classList.toggle('on', state.soundEnabled);
     });
 
-    testSoundBtn.addEventListener('click', () => {
-      // Unlock audio on mobile
+    testSoundBtn.addEventListener('click', function() {
       getAudioCtx().resume();
-      playSiren(10); // tes lebih panjang
+      playSiren(8);
     });
 
-    startBtn.addEventListener('click', () => {
+    startBtn.addEventListener('click', function() {
       if (state.monitoring) {
-        // Stop
         state.monitoring = false;
         clearInterval(state.intervalId);
         state.intervalId = null;
@@ -881,19 +718,19 @@
         startBtn.classList.remove('danger');
         setStatus('safe', 'Pemantauan Dihentikan', 'Tekan Mulai Pantau untuk lanjut');
       } else {
-        // Start
-        getAudioCtx().resume(); // unlock audio
+        getAudioCtx().resume();
         state.monitoring = true;
         startBtn.textContent = 'Stop Pantau';
         startBtn.classList.add('danger');
         setStatus('safe', 'Sedang Memantau...', 'Mengecek data BMKG');
-        checkWarnings(true);
-        state.intervalId = setInterval(() => checkWarnings(true), 60 * 1000); // tiap 1 menit
+        checkAll(true);
+        state.intervalId = setInterval(function() { checkAll(true); }, 2 * 60 * 1000);
       }
     });
 
-    // Initial load of national warnings (no sound)
-    checkWarnings(false);
+    ensureMap();
+    loadEarthquake();
+    checkAll(false);
   </script>
 </body>
 </html>
